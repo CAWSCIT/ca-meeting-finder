@@ -8,6 +8,7 @@ import {
   prepareMeetings,
 } from "@/utils/meetingUtils";
 import { getApiUrl, getDefaultView } from "@/config";
+import { readFiltersFromHash, writeFiltersToHash } from "@/utils/filterHash";
 
 /** Below this, a search term is too short to be worth matching on. */
 const MIN_SEARCH_LENGTH = 2;
@@ -26,8 +27,15 @@ export function useMeetings() {
       attendance: "all",
       search: "",
       nearbyOnly: savedNearbyOnly === "true",
+      // A shared link's filters override the usual defaults above.
+      ...readFiltersFromHash(),
     };
   });
+
+  // Keep the URL hash in sync so the current filters are always shareable.
+  useEffect(() => {
+    writeFiltersToHash(filters);
+  }, [filters]);
 
   useEffect(() => {
     const fetchMeetings = async () => {

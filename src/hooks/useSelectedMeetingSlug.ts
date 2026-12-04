@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { getHashParams, hashParamsToString } from "@/utils/hashParams";
 
 /**
  * The URL hash key a selected meeting's slug is stored under:
@@ -36,7 +37,11 @@ export function useSelectedMeetingSlug() {
   }, []);
 
   const selectMeeting = useCallback((meetingSlug: string) => {
-    window.location.hash = `${HASH_KEY}=${encodeURIComponent(meetingSlug)}`;
+    // Merge into whatever's already in the hash (the active filters) rather
+    // than overwriting it outright.
+    const params = getHashParams();
+    params.set(HASH_KEY, meetingSlug);
+    window.location.hash = params.toString();
     setSlug(meetingSlug);
   }, []);
 
@@ -45,9 +50,9 @@ export function useSelectedMeetingSlug() {
     // current entry in place instead of pushing a new one, so the browser's
     // own back button still means "wherever the visitor was before this
     // page" rather than a hash state we invented.
-    if (window.location.hash) {
-      history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
+    const params = getHashParams();
+    params.delete(HASH_KEY);
+    history.replaceState(null, "", window.location.pathname + window.location.search + hashParamsToString(params));
     setSlug(null);
   }, []);
 
