@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useDeferredValue } from "react";
+import { useState, useEffect, useMemo, useDeferredValue, useRef } from "react";
 import Fuse from "fuse.js";
 import { Meeting, FilterState } from "@/types/meeting";
 import {
@@ -20,6 +20,8 @@ export function useMeetings() {
   const [filters, setFilters] = useState<FilterState>(() => {
     const today = new Date().getDay();
     const savedNearbyOnly = localStorage.getItem("nearbyOnly");
+    const hashFilters = readFiltersFromHash();
+
     return {
       day: getDefaultView() === "all" ? null : today,
       timeRange: "all",
@@ -28,13 +30,26 @@ export function useMeetings() {
       search: "",
       nearbyOnly: savedNearbyOnly === "true",
       // A shared link's filters override the usual defaults above.
-      ...readFiltersFromHash(),
+      ...hashFilters,
+      // A shared search without an explicit day defaults to "All Days" -
+      // the same widening `updateFilters` does once a search starts, since
+      // the place someone shared a link for may hold no meeting on today's
+      // weekday.
+      ...(hashFilters.search && hashFilters.day === undefined ? { day: null } : {}),
     };
   });
 
+  // `day` starts out as today's weekday purely as this component's own
+  // "jump to today" default, not a deliberate filter - don't let that leak
+  // into the shareable hash until a shared link or the visitor actually
+  // sets it, or every default visit would mint a `days=<today>` link.
+  const dayIsDeliberateRef = useRef("day" in readFiltersFromHash());
+
   // Keep the URL hash in sync so the current filters are always shareable.
   useEffect(() => {
-    writeFiltersToHash(filters);
+    writeFiltersToHash(
+      dayIsDeliberateRef.current ? filters : { ...filters, day: null }
+    );
   }, [filters]);
 
   useEffect(() => {
@@ -137,6 +152,10 @@ export function useMeetings() {
   const updateFilters = (newFilters: Partial<FilterState>) => {
     if (newFilters.nearbyOnly !== undefined) {
       localStorage.setItem("nearbyOnly", String(newFilters.nearbyOnly));
+    }
+
+    if (newFilters.day !== undefined) {
+      dayIsDeliberateRef.current = true;
     }
 
     setFilters((prev) => {
