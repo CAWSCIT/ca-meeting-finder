@@ -71,6 +71,10 @@ export function useMeetings() {
         { name: "formatted_address", weight: 1 },
         { name: "area", weight: 1 },
         { name: "region", weight: 0.8 },
+        // County text only ever appears inline in formatted_address (there's
+        // no separate county field), but country is its own feed field and
+        // wasn't searched at all before this.
+        { name: "country", weight: 0.8 },
       ],
       // Fuzzy-matching a short query against long address strings matches
       // almost anything: at 0.4 "Edson" pulled 1052 of 3456 meetings and
